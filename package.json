@@ -1,0 +1,26 @@
+{
+  "name": "border-timer",
+  "version": "1.0.0",
+  "description": "Taskbar-edge work-time countdown bar",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-packager . \"Restline\" --platform=win32 --arch=x64 --out=dist --overwrite --icon=assets/icon.ico"
+  },
+  "devDependencies": {
+    "electron": "^29.0.0",
+    "electron-builder": "^24.13.3",
+    "electron-packager": "^17.1.1"
+  },
+  "build": {
+    "appId": "com.border.timer",
+    "productName": "Restline",
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "portable"
+    }
+  }
+}

@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Restline Control</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        background: #ffffff;
+        color: #1a1a1a;
+        font-family: "Segoe UI", Tahoma, sans-serif;
+      }
+
+      .wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 16px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 600;
+      }
+
+      .meta {
+        font-size: 12px;
+        color: #444;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px 12px;
+      }
+
+      .meta span {
+        display: block;
+      }
+
+      #status {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .meta .status-label {
+        color: #666;
+        display: inline;
+      }
+
+      .meta .status-value {
+        color: #1a1a1a;
+        font-weight: 600;
+        display: inline;
+      }
+
+      .meta .status-value.running {
+        color: #0a7a4f;
+      }
+
+      .meta .status-value.paused {
+        color: #d06a00;
+      }
+
+      label {
+        font-size: 12px;
+        color: #444;
+      }
+
+      input {
+        height: 30px;
+        font-size: 14px;
+        line-height: 30px;
+        padding: 0 8px;
+        border: 1px solid #cfcfcf;
+        background: #ffffff;
+        color: #1a1a1a;
+        border-radius: 0;
+      }
+
+      .actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .set-row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .set-row input {
+        flex: 1;
+      }
+
+      .set-section {
+        margin: 16px 0;
+      }
+
+      .actions.full {
+        justify-content: center;
+      }
+
+      .actions.full button {
+        flex: 1;
+      }
+
+      button {
+        height: 30px;
+        padding: 0 12px;
+        border: 1px solid #cfcfcf;
+        background: rgba(160, 160, 160, 0.3);
+        color: #1a1a1a;
+        cursor: pointer;
+        border-radius: 0;
+      }
+
+      button:disabled {
+        background: #e0e0e0;
+        border-color: #d0d0d0;
+        color: #8a8a8a;
+        cursor: default;
+      }
+
+      button.primary {
+        border-color: rgba(255, 106, 0, 0.3);
+        background: rgba(255, 106, 0, 0.3);
+        color: #000;
+      }
+
+      .btn-start {
+        background: rgba(46, 160, 67, 0.3);
+        border-color: rgba(46, 160, 67, 0.3);
+      }
+
+      .btn-pause {
+        background: rgba(255, 193, 7, 0.3);
+        border-color: rgba(255, 193, 7, 0.3);
+      }
+
+      .btn-reset {
+        background: rgba(220, 53, 69, 0.3);
+        border-color: rgba(220, 53, 69, 0.3);
+      }
+
+      .close-btn {
+        width: 28px;
+        padding: 0;
+        text-transform: uppercase;
+      }
+
+      .error {
+        min-height: 16px;
+        font-size: 12px;
+        color: #b34500;
+      }
+
+      .close-row {
+        display: flex;
+        justify-content: flex-end;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="close-row">
+        <button id="close" class="close-btn" aria-label="Close">X</button>
+      </div>
+      <h1>Restline</h1>
+      <div class="meta">
+        <span id="status">Status: idle</span>
+        <span id="remaining">Remaining: --</span>
+        <span id="duration">Duration: --</span>
+        <span id="started">Started: --</span>
+      </div>
+      <div class="set-section">
+        <label for="minutes">Set duration (minutes)</label>
+        <div class="set-row">
+          <input id="minutes" type="number" min="1" step="1" placeholder="240" />
+          <button id="set">Set</button>
+          <button class="primary" id="setStart">Set &amp; Start</button>
+        </div>
+      </div>
+      <div class="actions full">
+        <button id="start" class="btn-start">Start</button>
+        <button id="pause" class="btn-pause">Pause</button>
+        <button id="reset" class="btn-reset">Reset</button>
+      </div>
+      <div class="error" id="error"></div>
+    </div>
+    <script>
+      const statusEl = document.getElementById('status');
+      const remainingEl = document.getElementById('remaining');
+      const durationEl = document.getElementById('duration');
+      const startedEl = document.getElementById('started');
+      const minutesInput = document.getElementById('minutes');
+      const error = document.getElementById('error');
+      const setBtn = document.getElementById('set');
+      const setStartBtn = document.getElementById('setStart');
+      const startBtn = document.getElementById('start');
+      const pauseBtn = document.getElementById('pause');
+      const resetBtn = document.getElementById('reset');
+      const closeBtn = document.getElementById('close');
+      let latestState = null;
+
+      function formatDuration(ms) {
+        if (!ms) return '--';
+        const totalSeconds = Math.max(0, Math.round(ms / 1000));
+        const hours = Math.floor(totalSeconds / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+        if (hours > 0) return `${hours}h ${minutes}m ${seconds}s`;
+        if (minutes > 0) return `${minutes}m ${seconds}s`;
+        return `${seconds}s`;
+      }
+
+      function getElapsed(now, state) {
+        if (!state.startTimeMs) return 0;
+        if (state.status === 'finished') return state.durationMs;
+        if (state.status === 'paused' && state.pauseStartMs) {
+          return Math.max(0, state.pauseStartMs - state.startTimeMs - state.pausedMs);
+        }
+        return Math.max(0, now - state.startTimeMs - state.pausedMs);
+      }
+
+      function render(state) {
+        latestState = state;
+        const now = Date.now();
+        const remaining = Math.max(0, (state.durationMs || 0) - getElapsed(now, state));
+        const statusClass = `status-value ${state.status}`;
+        statusEl.innerHTML = `<span class=\"status-label\">Status:</span> <span class=\"${statusClass}\">${state.status}</span>`;
+        remainingEl.textContent = `Remaining: ${formatDuration(remaining)}`;
+        durationEl.textContent = `Duration: ${formatDuration(state.durationMs)}`;
+        startedEl.textContent = state.startTimeMs ? `Started: ${new Date(state.startTimeMs).toLocaleTimeString()}` : 'Started: --';
+
+        const isIdle = state.status === 'idle';
+        const isRunning = state.status === 'running';
+        const isPaused = state.status === 'paused';
+        const isFinished = state.status === 'finished';
+
+        startBtn.disabled = isRunning || isFinished;
+        pauseBtn.disabled = !isRunning;
+        resetBtn.disabled = isIdle;
+      }
+
+      function submit(shouldStart) {
+        error.textContent = '';
+        const value = minutesInput.value.trim();
+        const minutes = value ? Number(value) : 240;
+        if (!Number.isFinite(minutes) || minutes <= 0) {
+          error.textContent = 'Minutes must be a positive number.';
+          return;
+        }
+        window.controlAPI.setMinutes(minutes, shouldStart);
+      }
+
+      setBtn.addEventListener('click', () => submit(false));
+      setStartBtn.addEventListener('click', () => submit(true));
+      startBtn.addEventListener('click', () => window.controlAPI.start());
+      pauseBtn.addEventListener('click', () => window.controlAPI.pause());
+      resetBtn.addEventListener('click', () => window.controlAPI.reset());
+      closeBtn.addEventListener('click', () => window.controlAPI.close());
+
+      minutesInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') submit(true);
+        if (event.key === 'Escape') window.controlAPI.close();
+      });
+
+      window.controlAPI.onError((message) => {
+        error.textContent = message;
+      });
+
+      window.controlAPI.getState().then(render);
+      window.controlAPI.onState(render);
+
+      setInterval(() => {
+        if (latestState) {
+          render(latestState);
+        }
+      }, 1000);
+    </script>
+  </body>
+</html>
