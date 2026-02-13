@@ -11,6 +11,7 @@ let mainWindow = null;
 let tray = null;
 let tickTimer = null;
 let promptWindow = null;
+let isQuitting = false;
 
 const statePath = path.join(app.getPath('userData'), 'state.json');
 
@@ -266,9 +267,11 @@ function createTray() {
   updateTrayMenu();
 }
 
-function openControlPanel() {
+function openControlPanel(prewarmHidden = false) {
   if (promptWindow && !promptWindow.isDestroyed()) {
+    if (prewarmHidden) return;
     promptWindow.show();
+    promptWindow.focus();
     return;
   }
 
@@ -289,11 +292,17 @@ function openControlPanel() {
 
   promptWindow.loadFile(path.join(__dirname, 'prompt.html'));
   promptWindow.once('ready-to-show', () => {
+    if (prewarmHidden) {
+      broadcastState();
+      return;
+    }
     promptWindow.show();
     broadcastState();
   });
-  promptWindow.on('closed', () => {
-    promptWindow = null;
+  promptWindow.on('close', (event) => {
+    if (isQuitting) return;
+    event.preventDefault();
+    promptWindow.hide();
   });
 }
 
@@ -344,6 +353,8 @@ app.whenReady().then(() => {
   loadState();
   createWindow();
   createTray();
+  // Pre-create hidden control panel for instant tray-click open.
+  openControlPanel(true);
   attachSystemEvents();
   attachDisplayEvents();
 
@@ -357,6 +368,7 @@ app.on('window-all-closed', (event) => {
 });
 
 app.on('before-quit', () => {
+  isQuitting = true;
   if (tickTimer) clearInterval(tickTimer);
   saveState();
 });
